@@ -16,8 +16,8 @@ updates:
         applies-to: security-updates
         patterns: ["*"]
   - package-ecosystem: github-actions
-    # "/" covers .github/workflows; the draft folder is listed until its workflow moves there.
-    directories: ["/", "/.github/workflow-drafts"]
+    # "/" covers .github/workflows.
+    directory: "/"
     schedule:
       interval: weekly
     cooldown:
