@@ -1,0 +1,6 @@
+id: t4
+kind: component
+name: "T4 periodic (partial)"
+tags: [tier]
+lane: Periodic
+description: "Workflow nightly: just q-check and just q-secrets. Dependabot."

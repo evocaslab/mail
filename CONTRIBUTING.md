@@ -1,0 +1,24 @@
+# Contributing
+
+mail is a small hobby project with one maintainer: there is no SLA or support contract, a first answer is meant to come
+within a week, and a closed issue is not a verdict on you. Forks are welcome.
+
+## Set up and check
+
+```bash
+just q-check   # fmt, clippy, docs, tests, features, cargo-deny, needs, workflows, licences
+```
+
+CI runs the same `just q-check` on every pull request; the `gate` job must be green before a merge.
+
+## A change
+
+1. Open an issue before a large change, so we agree on the direction.
+2. A practice the library promises has a test in `tests/practices.rs`; changing one is a behaviour change for every
+   consumer and gets a `CHANGELOG.md` line.
+3. Test addresses are made up (`person@mail.test`); never add a real address, message or credential.
+4. Every commit of an outside contribution carries a `Signed-off-by` line (`git commit --signoff`): with it you certify
+   the [Developer Certificate of Origin 1.1](https://developercertificate.org/). There is no contributor agreement. Say
+   in the pull request if an AI tool wrote part of the change; you must understand and be able to explain all of it.
+
+A vulnerability goes through [SECURITY.md](SECURITY.md), not an issue.

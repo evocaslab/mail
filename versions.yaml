@@ -1,0 +1,8 @@
+# The version `release-check` and `repos-release` check and a tag names.
+format: versions/0
+parts:
+  - id: release
+    kind: package
+    scheme: semver
+    source: {file: Cargo.toml, key: package.version}
+    paths: [src/**, Cargo.toml, CHANGELOG.md]

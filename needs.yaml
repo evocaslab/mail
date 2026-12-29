@@ -1,0 +1,32 @@
+# needs.yaml: what this repo needs, by context (checked and rendered by `evocaslab-needs`).
+# contexts: run | develop | test | ci | release.  level: required | optional.  Never a secret value.
+version: 1
+needs:
+  - {kind: tool, name: git, contexts: [develop, ci, release], level: required, why: version control, check: command,
+     fix: install git}
+  - {kind: tool, name: cargo, contexts: [develop, test, ci, release], level: required,
+     why: "builds and tests the library; rustup installs the pinned toolchain", check: command,
+     fix: "install rustup: https://rustup.rs"}
+  - {kind: tool, name: cargo-deny, contexts: [develop, ci], level: required,
+     why: "advisory, licence and source check of the dependencies (just q-deny)", check: command,
+     fix: cargo install --locked cargo-deny}
+  - {kind: tool, name: cargo-semver-checks, contexts: [release], level: required,
+     why: "compares the public API with the last release tag (just release)", check: command,
+     fix: cargo install --locked cargo-semver-checks}
+  - {kind: tool, name: just, min: "1.40", contexts: [develop, test, ci, release], level: required,
+     why: "every command is a recipe", check: command, fix: cargo install --locked just}
+  - {kind: tool, name: uv, contexts: [develop, ci], level: required,
+     why: "runs the needs app, zizmor, reuse and the hooks", check: command,
+     fix: "install uv: https://docs.astral.sh/uv/getting-started/installation/"}
+  - {kind: tool, name: node, contexts: [develop], level: optional, fallback: skip the markdownlint hook locally,
+     why: the markdownlint hook runs on Node, check: command, fix: install Node}
+  - {kind: tool, name: ommascan, contexts: [develop], level: optional, fallback: skip the scan,
+     why: "public-profile security scan (just q-ommascan)", check: command,
+     fix: install the ommascan command and put it on PATH}
+  - {kind: env, names: [OMMASCAN_RULES], contexts: [develop], level: optional, fallback: skip the scan,
+     why: "the ommascan rules directory for just q-ommascan", check: env,
+     fix: set it to the rules folder of an ommascan clone}
+  - {kind: network, hosts: [crates.io, static.crates.io, index.crates.io], contexts: [develop, ci, release],
+     level: required, why: cargo fetches the dependencies, check: none}
+  - {kind: network, hosts: [pypi.org, files.pythonhosted.org, github.com], contexts: [develop, ci],
+     level: required, why: "uv and the hooks fetch their tools on first use", check: none}

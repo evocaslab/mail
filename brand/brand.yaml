@@ -1,0 +1,54 @@
+# Brand source of truth for mail, a shared library of EvoCASLab. mail carries a generated letter mark in the
+# EvoCASLab umbrella colours.
+# Prose and rules: ../docs/brand.md.
+schema: 1
+profile: library
+
+languages:
+  - {code: en, label: Eng, name: English}
+default_language: en
+
+name:
+  en: mail
+tagline:
+  en: Sign-in mail that still arrives.
+mission:
+  en: Gives every Rust service the same tested way to send its own mail (SMTP, a breaker with a fallback for security mail, a staging guard), so a provider outage does not lock users out.
+vision:
+  en: A new service sends sign-in and security mail by choosing this library, without writing failover or redaction again.
+
+# EvoCASLab umbrella colours: forest-green accent, hologram-cyan glass.
+roles:
+  paper:          {light: "#F5F8F6", dark: "#0F1714", meaning: {en: Page background}}
+  surface:        {light: "#FFFFFF", dark: "#16211D", meaning: {en: "Cards, inputs"}}
+  ink:            {light: "#13201B", dark: "#E6EFEB", meaning: {en: Body text}}
+  muted:          {light: "#4A5A53", dark: "#A8B8B1", meaning: {en: Secondary text}}
+  primary:        {light: "#0A6B4A", dark: "#4FD1A5", meaning: {en: "The one accent: links, buttons"}}
+  on-primary:     {light: "#FFFFFF", dark: "#08201A", meaning: {en: Text on the accent}}
+  glass:          {light: "#0E7490", dark: "#67D4EE", meaning: {en: "Secondary accent, decorative"}}
+  focus:          {light: "#13201B", dark: "#E6EFEB", meaning: {en: Keyboard focus ring}}
+
+pairs:
+  - {fg: ink, bg: paper, kind: text, level: aaa, use: Body text on the page}
+  - {fg: muted, bg: paper, kind: text, level: aa, use: Secondary text on the page}
+  - {fg: primary, bg: paper, kind: text, level: aa, use: Link on the page}
+  - {fg: on-primary, bg: primary, kind: text, level: aa, use: Button label on the accent}
+  - {fg: focus, bg: paper, kind: ui, level: aa, use: Focus ring on the page}
+
+fonts:
+  body:
+    family: system-ui
+    fallback: [Segoe UI, Roboto, Noto Sans, sans-serif]
+    note: A library has no site of its own; docs render in the platform font.
+
+# A generated letter mark: brandforge draws it from `mark:` (a light kit, no masters). In the family colours (`primary`);
+# the letters and the shape tell the siblings apart.
+mark: {letters: ML, shape: rounded}
+
+legal:
+  owner: EvoCASLab
+  artwork_license: LicenseRef-Brand
+  license_file: legal/LicenseRef-Brand.txt
+  trademark:
+    en: >-
+      The logo of this library is artwork of EvoCASLab; see TRADEMARKS.md.

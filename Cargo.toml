@@ -1,0 +1,62 @@
+[package]
+name = "evocaslab-mail"
+version = "0.1.1"
+edition = "2024"
+# MSRV: raising it is a breaking change for consumers, note it in CHANGELOG.md.
+rust-version = "1.99.1"
+description = "evocaslab shared library: transactional mail transports, failover and a staging guard"
+repository = "https://github.com/evocaslab/mail"
+license = "MIT OR Apache-2.0"
+readme = "README.md"
+# Not on a registry: `cargo publish` is refused; delivery is a git tag.
+publish = false
+# The logo is not under the code licence (TRADEMARKS.md), so no package carries it.
+exclude = ["brand/"]
+
+# The package carries the owner prefix (registry names are global); code imports the short name.
+[lib]
+name = "mail"
+
+# Document every cargo feature here, one comment line each, and what it pulls in.
+[features]
+default = []
+# `SmtpTransport`: lettre over rustls (ring, the OS root store) and tokio for the 20 s timeout.
+smtp = ["dep:lettre", "dep:tokio"]
+
+[dependencies]
+# Makes `MailTransport` usable as `dyn` and generic alike.
+async-trait = "0.1.92"
+lettre = { version = "0.11.26", default-features = false, features = [
+    "builder",
+    "hostname",
+    "pool",
+    "smtp-transport",
+    "ring",
+    "rustls-native-certs",
+    "tokio1-rustls",
+], optional = true }
+thiserror = "2.0.21"
+tokio = { version = "1.54.1", default-features = false, features = ["time"], optional = true }
+# The one log line per send attempt; the application picks the subscriber.
+tracing = "0.1.44"
+
+[dev-dependencies]
+proptest = "1.12.0"
+tokio = { version = "1.54.1", default-features = false, features = ["io-util", "macros", "net", "rt", "sync", "test-util", "time"] }
+tracing-subscriber = { version = "0.3.23", default-features = false, features = ["fmt", "std"] }
+
+[lints.rust]
+missing_docs = "deny"
+unsafe_code = "forbid"
+
+[lints.clippy]
+all = { level = "deny", priority = -1 }
+pedantic = { level = "deny", priority = -1 }
+
+# Less debug info in dev and test builds: line tables for our crate (backtraces keep file:line), none for
+# dependencies.
+[profile.dev]
+debug = "line-tables-only"
+
+[profile.dev.package."*"]
+debug = false

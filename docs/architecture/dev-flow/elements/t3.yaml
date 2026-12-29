@@ -1,0 +1,6 @@
+id: t3
+kind: component
+name: "T3 gate on main"
+tags: [tier, final]
+lane: Main
+description: "The workflow ci, on a push to main and on pull requests: the flow rules (tierline check) and just q-check."

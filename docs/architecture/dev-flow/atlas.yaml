@@ -1,0 +1,10 @@
+# evocaslab/mail's path of a change as an Atlas model (HQ practices/dev-flow.md). Hand-written: keep it in step with
+# the hooks, recipes and workflows it describes.
+format: atlas/0
+workspace: dev-flow
+title: "mail dev flow: tiers and release"
+sources:
+  - {repo: evocaslab/mail, path: ., model: docs/architecture/dev-flow/}
+imports: []
+exports: []
+# Runners: GitHub-hosted only.

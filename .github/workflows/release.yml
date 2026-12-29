@@ -1,0 +1,45 @@
+# On a version tag (cut by `just release <version>`): check that the tag equals the Cargo version and is on main, run
+# the tests, then create the GitHub release with the CHANGELOG.md section of the version. Nothing is published to a
+# registry. GitHub-hosted runner only; no cache, so a poisoned cache cannot reach a release.
+name: release
+
+on:
+  push:
+    tags: ["v*"]
+
+permissions: {}
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: write # create the GitHub release
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: The tag equals the Cargo version and is on main
+        env:
+          TAG: ${{ github.ref_name }}
+        run: |
+          grep -q "^version = \"${TAG#v}\"\$" Cargo.toml
+          git merge-base --is-ancestor HEAD origin/main
+      - name: Release notes from CHANGELOG.md
+        env:
+          TAG: ${{ github.ref_name }}
+        run: |
+          awk -v head="## [${TAG#v}]" 'index($0, head) == 1 {on = 1; next} /^## \[|^\[/ {on = 0} on' CHANGELOG.md > "$RUNNER_TEMP/notes.md"
+          test -s "$RUNNER_TEMP/notes.md"
+      # rustup (on the runner image) installs the toolchain rust-toolchain.toml pins on the first cargo call.
+      - run: cargo test --all-features --locked
+      - name: Create the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.ref_name }}
+        run: gh release create "$TAG" --repo "$GITHUB_REPOSITORY" --verify-tag --title "$TAG" --notes-file "$RUNNER_TEMP/notes.md"

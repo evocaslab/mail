@@ -1,0 +1,19 @@
+version = 1
+
+# Which licence and copyright holder each file of mail has (`just q-reuse`). A later table wins over an earlier one:
+# code first, then the documentation text, then the brand files.
+[[annotations]]
+path = "**"
+SPDX-FileCopyrightText = "2026 EvoCASLab"
+SPDX-License-Identifier = "MIT OR Apache-2.0"
+
+[[annotations]]
+path = ["**.md", "docs/**"]
+SPDX-FileCopyrightText = "2026 EvoCASLab"
+SPDX-License-Identifier = "CC-BY-4.0"
+
+# The name and logo of mail are reserved: TRADEMARKS.md.
+[[annotations]]
+path = ["brand/**"]
+SPDX-FileCopyrightText = "2026 EvoCASLab"
+SPDX-License-Identifier = "LicenseRef-Brand"

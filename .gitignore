@@ -1,0 +1,19 @@
+# Rust build output
+/target/
+
+# Secrets (keep a documented example)
+.env
+.env.*
+!.env.example
+
+# Agents: worktrees and local state; a shared .claude/settings.json stays tracked
+.worktrees/
+.claude/worktrees/
+.claude/settings.local.json
+
+# Editors and OS
+.idea/
+.vscode/
+*.swp
+.DS_Store
+Thumbs.db

@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
+  <title>mail: transactional mail for Rust services</title>
+  <meta name="description" content="A Rust library for the mail an application sends by itself: SMTP, failover for security mail, staging guard.">
+  <link rel="canonical" href="https://docs.evocaslab.com/mail/">
+  <style>
+    :root { color-scheme: light dark; }
+    body { font-family: system-ui, sans-serif; line-height: 1.6; max-width: 42rem; margin: 2rem auto; padding: 0 1rem; }
+    pre { overflow-x: auto; }
+  </style>
+</head>
+<body>
+  <main>
+    <h1>mail</h1>
+    <p>A Rust library for the mail an application sends by itself, such as sign-in links. It sends over SMTP; when the
+      primary provider fails, security mail goes through a second one; on a staging server it delivers to an allowlist
+      only.</p>
+    <h2>In plain words</h2>
+    <p>It is like a front desk that posts your letters. If the usual courier stops answering, urgent letters go with a
+      second courier and ordinary ones wait. In the practice office, letters leave only for addresses on a list.</p>
+    <h2>Install</h2>
+    <pre><code>mail = { package = "evocaslab-mail", git = "https://github.com/evocaslab/mail", tag = "v0.1.1", features = ["smtp"] }</code></pre>
+    <h2>Links</h2>
+    <ul>
+      <li><a href="https://github.com/evocaslab/mail">Source and README</a></li>
+      <li><a href="https://github.com/evocaslab/mail/releases">Releases</a></li>
+      <li><a href="https://github.com/evocaslab/mail/blob/main/CHANGELOG.md">Changelog</a></li>
+    </ul>
+  </main>
+</body>
+</html>

@@ -1,0 +1,95 @@
+# The repo's gate is `just q-check`; these hooks catch the cheap mistakes at commit and push time.
+default_install_hook_types: [pre-commit, pre-push]
+default_stages: [pre-commit]
+
+repos:
+  - repo: builtin
+    hooks:
+      - id: check-merge-conflict
+      - id: trailing-whitespace
+        args: [--markdown-linebreak-ext=md]
+      - id: end-of-file-fixer
+      - id: check-yaml
+      - id: check-toml
+      - id: check-json
+      - id: check-added-large-files
+        args: [--maxkb=1024]
+
+  - repo: https://github.com/igorshubovych/markdownlint-cli
+    # Structural checks only (rules in .markdownlint.yaml). Needs Node.js on PATH.
+    rev: bf6d1792b8bc7f6cc93f10cc27735a4cb0c38e47 # frozen: v0.50.1
+    hooks:
+      - id: markdownlint
+
+  - repo: https://github.com/evocaslab/pre-commit-just
+    # Justfile formatter.
+    rev: aab236cdfa505e126dacb9752571cfa785ed866e # frozen: v0.2.2
+    hooks:
+      - id: format-justfile
+
+  - repo: https://github.com/gitleaks/gitleaks
+    # Secret scanning of the staged changes; the whole history is `just q-secrets` (the manual-stage twin).
+    rev: 83d9cd684c87d95d656c1458ef04895a7f1cbd8e # frozen: v8.30.1
+    hooks:
+      - id: gitleaks
+      - id: gitleaks
+        alias: gitleaks-history
+        name: gitleaks (whole history)
+        entry: gitleaks git --redact --verbose
+        stages: [manual]
+        always_run: true
+
+  - repo: local
+    hooks:
+      - id: no-backlog-files
+        # Items live in the backlog hub: no docs/backlog item file in a commit.
+        name: no backlog item files
+        entry: tierline backlog-files
+        language: python
+        additional_dependencies: ["evocaslab-tierline==0.5.0"]
+        files: ^docs/backlog/B-[^/]*\.md$
+      - id: dev-flow
+        # The rules of dev-flow.toml and the "Development flow" lines of AGENTS.md.
+        name: dev-flow
+        entry: tierline check
+        language: python
+        additional_dependencies: ["evocaslab-tierline==0.5.0"]
+        pass_filenames: false
+        always_run: true
+
+  - repo: local
+    # The gate (`just q-check`) runs the same commands itself: fmt and clippy on commit, the rest on push.
+    hooks:
+      - id: cargo-fmt
+        name: cargo fmt
+        entry: cargo fmt --all --check
+        language: system
+        files: \.rs$
+        pass_filenames: false
+      - id: cargo-clippy
+        name: cargo clippy
+        entry: cargo clippy --all-targets --all-features --locked -- -D warnings
+        language: system
+        files: \.(rs|toml)$|^Cargo\.lock$
+        pass_filenames: false
+      - id: cargo-doc
+        name: cargo doc
+        entry: env RUSTDOCFLAGS="-D warnings" cargo doc --no-deps --all-features --locked
+        language: system
+        files: \.(rs|toml|md)$
+        pass_filenames: false
+        stages: [pre-push]
+      - id: cargo-test
+        name: cargo test
+        entry: cargo test --all-features --locked
+        language: system
+        files: \.(rs|toml)$|^Cargo\.lock$
+        pass_filenames: false
+        stages: [pre-push]
+      - id: cargo-deny
+        name: cargo deny
+        entry: cargo deny check
+        language: system
+        files: ^(Cargo\.(toml|lock)|deny\.toml)$
+        pass_filenames: false
+        stages: [pre-push]

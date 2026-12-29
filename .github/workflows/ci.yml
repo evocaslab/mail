@@ -1,0 +1,45 @@
+# The gate on every push to main and every pull request: the dev-flow rules, then `just q-check`, the same recipe as
+# the local gate. The job name `gate` is meant as the required status check on `main`. GitHub-hosted runner only;
+# actions are pinned by full commit SHA (Dependabot updates the pin and the version comment together).
+name: ci
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions: {}
+
+# A newer push to a pull request cancels its older run; runs on `main` always finish.
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  gate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          # The dev-flow check reads the history to tell whether the flow model is current.
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          version: "0.13.8"
+          enable-cache: true
+          cache-dependency-glob: ".pre-commit-config.yaml"
+      - uses: extractions/setup-just@53165ef7e734c5c07cb06b3c8e7b647c5aa16db3 # v4.0.0
+        with:
+          just-version: "1.59.0"
+      - name: dev-flow rules
+        run: uvx prek@0.6.1 run dev-flow --all-files
+      # rustup (on the runner image) installs the toolchain rust-toolchain.toml pins on the first cargo call.
+      - uses: taiki-e/install-action@cb21635faa06ceaf680d847699fdb2eecaf38b39 # v2.91.6
+        with:
+          tool: cargo-deny@0.20.2
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+      - run: just q-check
