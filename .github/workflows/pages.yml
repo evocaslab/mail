@@ -1,5 +1,4 @@
-# Draft: GitHub runs workflows only from .github/workflows/. Move this file there once the repo is public (Pages needs
-# a public repo). It deploys the one overview page in docs/site/ to https://docs.evocaslab.com/mail/.
+# It deploys the one overview page in docs/site/ to https://docs.evocaslab.com/mail/.
 # Repo settings, once: Pages source "GitHub Actions", and the `github-pages` environment limited to `main`.
 name: pages
 
