@@ -1,5 +1,5 @@
 id: dev-flow
-title: "Commit to main: tiers T0 to T2; CI is a draft, no release"
+title: "Commit to main: tiers T0 to T4, and the release"
 include: ["kind = component"]
 style: flow
 direction: LR
