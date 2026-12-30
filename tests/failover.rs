@@ -3,15 +3,20 @@
 mod common;
 
 use std::{
-    sync::Arc,
-    time::{Duration, UNIX_EPOCH},
+    sync::{
+        Arc, Mutex, PoisonError,
+        atomic::{AtomicUsize, Ordering},
+    },
+    time::{Duration, SystemTime, UNIX_EPOCH},
 };
 
+use async_trait::async_trait;
 use common::{message, recipient};
 use mail::{
-    BreakerPolicy, Class, DeliveryLag, Failover, MailTransport, ManualClock, MemoryTransport,
-    Outage, Refusal, ScriptedTransport, StagingTransport, TransportError,
+    Accepted, BreakerPolicy, Class, Clock, DeliveryLag, Failover, MailTransport, ManualClock,
+    MemoryTransport, Message, Outage, Refusal, ScriptedTransport, StagingTransport, TransportError,
 };
+use tokio::sync::Notify;
 
 type Scripted = Arc<ScriptedTransport>;
 type Harness = (
@@ -289,4 +294,177 @@ async fn staging_delivers_to_the_allowlist_with_a_prefix() {
         .await
         .expect("allowlisted");
     assert_eq!(inner.sent()[0].subject(), "[staging] Subject");
+}
+
+struct GatedTransport {
+    started: Notify,
+    release: Notify,
+    outcome: Result<(), TransportError>,
+    calls: AtomicUsize,
+}
+
+impl GatedTransport {
+    fn new(outcome: Result<(), TransportError>) -> Self {
+        Self {
+            started: Notify::new(),
+            release: Notify::new(),
+            outcome,
+            calls: AtomicUsize::new(0),
+        }
+    }
+
+    fn calls(&self) -> usize {
+        self.calls.load(Ordering::SeqCst)
+    }
+}
+
+#[async_trait]
+impl MailTransport for GatedTransport {
+    fn name(&self) -> &'static str {
+        "primary"
+    }
+
+    async fn send(&self, _message: &Message) -> Result<Accepted, TransportError> {
+        if self.calls.fetch_add(1, Ordering::SeqCst) == 0 {
+            self.started.notify_one();
+            self.release.notified().await;
+        }
+        self.outcome.clone().map(|()| Accepted {
+            provider: self.name().to_owned(),
+        })
+    }
+}
+
+struct SteppableClock(Mutex<SystemTime>);
+
+impl SteppableClock {
+    fn new(start: SystemTime) -> Self {
+        Self(Mutex::new(start))
+    }
+
+    fn advance(&self, by: Duration) {
+        *self.0.lock().unwrap_or_else(PoisonError::into_inner) += by;
+    }
+
+    fn rewind(&self, by: Duration) {
+        *self.0.lock().unwrap_or_else(PoisonError::into_inner) -= by;
+    }
+}
+
+impl Clock for SteppableClock {
+    fn now(&self) -> SystemTime {
+        *self.0.lock().unwrap_or_else(PoisonError::into_inner)
+    }
+}
+
+#[tokio::test]
+async fn an_outage_reported_during_a_probe_is_not_lost() {
+    let rejection = TransportError::rejected(true, "550 5.1.1 user unknown");
+    for outcome in [Ok(()), Err(rejection)] {
+        let primary = Arc::new(GatedTransport::new(outcome.clone()));
+        let fallback = Arc::new(ScriptedTransport::new("fallback"));
+        let clock = Arc::new(ManualClock::new(
+            UNIX_EPOCH + Duration::from_secs(1_000_000),
+        ));
+        let policy = BreakerPolicy::RECOMMENDED;
+        let failover = Failover::new(primary.clone(), fallback, policy, 10);
+        let failover = failover.with_clock(clock.clone());
+        failover.report_outage(Outage::Down);
+        clock.advance(minutes(10));
+
+        let probe = message(Class::Security);
+        let outage = async {
+            primary.started.notified().await;
+            failover.report_outage(Outage::SenderBlocked);
+            primary.release.notify_one();
+        };
+        let (probe_result, ()) = tokio::join!(failover.send(&probe), outage);
+        match outcome {
+            Ok(()) => assert_eq!(probe_result.expect("accepted").provider, "primary"),
+            Err(expected) => assert_eq!(probe_result, Err(expected)),
+        }
+
+        assert_eq!(provider(&failover).await, "fallback");
+        assert_eq!(primary.calls(), 1);
+    }
+}
+
+#[tokio::test]
+async fn an_overflowing_retry_after_opens_the_breaker_without_panicking() {
+    let (failover, primary, _, clock) = harness();
+    primary.push(Err(TransportError::retry_after(
+        Duration::MAX,
+        "429 slow down",
+    )));
+    assert_eq!(provider(&failover).await, "fallback");
+    let held = failover.send(&message(Class::Transactional)).await;
+    let Err(TransportError::Refused(Refusal::PrimaryDown { retry_after })) = held else {
+        panic!("expected primary to stay open, got {held:?}");
+    };
+    assert!(!retry_after.is_zero());
+    clock.advance(minutes(1));
+    assert_eq!(provider(&failover).await, "fallback");
+    assert_eq!(primary.calls().len(), 1);
+    clock.advance(Duration::from_hours(24));
+    assert_eq!(provider(&failover).await, "primary");
+}
+
+#[tokio::test]
+async fn a_zero_retry_after_counts_as_no_delay() {
+    let (failover, primary, fallback, _) = harness();
+    let zero_retry = TransportError::retry_after(Duration::ZERO, "429 retry now");
+    primary.push(Err(zero_retry.clone()));
+    primary.push(Err(timeout()));
+    primary.push(Err(timeout()));
+    assert_eq!(
+        failover.send(&message(Class::Security)).await,
+        Err(zero_retry)
+    );
+    assert_eq!(
+        failover.send(&message(Class::Security)).await,
+        Err(timeout())
+    );
+    assert_eq!(fallback.calls().len(), 0);
+    assert_eq!(provider(&failover).await, "fallback");
+    assert_eq!(provider(&failover).await, "fallback");
+    assert_eq!(primary.calls().len(), 3);
+}
+
+#[tokio::test]
+async fn a_one_day_clock_step_back_does_not_reset_the_fallback_share() {
+    let primary = Arc::new(ScriptedTransport::new("primary"));
+    let fallback = Arc::new(ScriptedTransport::new("fallback"));
+    let start = UNIX_EPOCH + Duration::from_hours(24 * 100) + Duration::from_secs(5);
+    let clock = Arc::new(SteppableClock::new(start));
+    let policy = BreakerPolicy::RECOMMENDED;
+    let failover = Failover::new(primary, fallback, policy, 2);
+    let failover = failover.with_clock(clock.clone());
+    failover.report_quota(1, 1);
+
+    assert_eq!(provider(&failover).await, "fallback");
+    assert_eq!(provider(&failover).await, "fallback");
+    assert_eq!(failover.fallback_used_today(), 2);
+
+    // A small step back across UTC midnight keeps the day's share spent.
+    clock.rewind(Duration::from_secs(10));
+    assert_eq!(failover.fallback_used_today(), 2);
+    assert_eq!(
+        failover.send(&message(Class::Security)).await,
+        Err(TransportError::Refused(Refusal::FallbackShareSpent))
+    );
+    // Stepping forward across that same midnight still does not reset it.
+    clock.advance(Duration::from_secs(10));
+    assert_eq!(failover.fallback_used_today(), 2);
+    // The next UTC day resets normally.
+    clock.advance(Duration::from_hours(24));
+    assert_eq!(failover.fallback_used_today(), 0);
+
+    // A clock that was far ahead and is corrected must not lock the share for good.
+    clock.advance(Duration::from_hours(24 * 365));
+    assert_eq!(provider(&failover).await, "fallback");
+    assert_eq!(provider(&failover).await, "fallback");
+    assert_eq!(failover.fallback_used_today(), 2);
+    clock.rewind(Duration::from_hours(24 * 365));
+    assert_eq!(failover.fallback_used_today(), 0);
+    assert_eq!(provider(&failover).await, "fallback");
 }
