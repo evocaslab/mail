@@ -68,20 +68,21 @@ repos:
         pass_filenames: false
       - id: cargo-clippy
         name: cargo clippy
-        entry: cargo clippy --all-targets --all-features --locked -- -D warnings
+        # With `hq` installed, clippy, doc and test may run on an idle machine (`hq repos-heavy`); else here.
+        entry: sh -c 'command -v hq >/dev/null && exec hq repos-heavy --if-loaded -- "$@"; exec "$@"' -- cargo clippy --all-targets --all-features --locked -- -D warnings
         language: system
         files: \.(rs|toml)$|^Cargo\.lock$
         pass_filenames: false
       - id: cargo-doc
         name: cargo doc
-        entry: env RUSTDOCFLAGS="-D warnings" cargo doc --no-deps --all-features --locked
+        entry: sh -c 'command -v hq >/dev/null && exec hq repos-heavy --if-loaded -- "$@"; exec "$@"' -- env RUSTDOCFLAGS="-D warnings" cargo doc --no-deps --all-features --locked
         language: system
         files: \.(rs|toml|md)$
         pass_filenames: false
         stages: [pre-push]
       - id: cargo-test
         name: cargo test
-        entry: cargo test --all-features --locked
+        entry: sh -c 'command -v hq >/dev/null && exec hq repos-heavy --if-loaded -- "$@"; exec "$@"' -- cargo test --all-features --locked
         language: system
         files: \.(rs|toml)$|^Cargo\.lock$
         pass_filenames: false
