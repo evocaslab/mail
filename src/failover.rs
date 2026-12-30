@@ -25,6 +25,8 @@ use crate::{
 const PROBE_WAIT: Duration = Duration::from_secs(20);
 /// What a held mail waits while the quota is used up.
 const QUOTA_WAIT: Duration = Duration::from_hours(1);
+/// Fallback open time when a duration would overflow `SystemTime`.
+const OVERFLOW_OPEN: Duration = Duration::from_hours(24);
 const DAY_SECONDS: u64 = 86_400;
 
 /// Opens the breaker when accepted security mail is not reported delivered in time. It needs the
@@ -102,7 +104,10 @@ struct State {
 
 impl State {
     fn open(&mut self, now: SystemTime, span: Duration) {
-        let until = now + span;
+        let until = now
+            .checked_add(span)
+            .or_else(|| now.checked_add(OVERFLOW_OPEN))
+            .unwrap_or(now);
         self.open_until = Some(self.open_until.map_or(until, |current| current.max(until)));
     }
 
@@ -110,7 +115,7 @@ impl State {
         let day = now
             .duration_since(UNIX_EPOCH)
             .map_or(0, |since| since.as_secs() / DAY_SECONDS);
-        if day != self.share_day {
+        if day > self.share_day || self.share_day.saturating_sub(day) > 1 {
             self.share_day = day;
             self.share_used = 0;
         }
@@ -273,8 +278,9 @@ impl<P: MailTransport, F: MailTransport, C: Clock> Failover<P, F, C> {
         let mut state = self.state();
         match result {
             Ok(_) | Err(TransportError::Rejected { .. }) => {
-                // A late answer to a mail sent before the trip does not close the breaker.
-                if probe || state.open_until.is_none() {
+                // A late answer to a mail sent before the trip, or a probe overtaken by a new
+                // outage, does not close the breaker.
+                if state.open_until.is_none_or(|until| probe && until <= now) {
                     state.open_until = None;
                     state.failures.clear();
                 }
@@ -299,6 +305,7 @@ impl<P: MailTransport, F: MailTransport, C: Clock> Failover<P, F, C> {
                 true
             }
             Err(TransportError::Transient { retry_after, .. }) => {
+                let retry_after = retry_after.filter(|delay| !delay.is_zero());
                 state.failures.push_back(now);
                 while state.failures.front().is_some_and(|first| {
                     now.duration_since(*first)
@@ -313,7 +320,7 @@ impl<P: MailTransport, F: MailTransport, C: Clock> Failover<P, F, C> {
                     });
                     state.open(now, span);
                 } else if let Some(delay) = retry_after {
-                    state.open(now, *delay);
+                    state.open(now, delay);
                 }
                 state.open_until.is_some_and(|until| until > now)
             }
