@@ -3,4 +3,4 @@ kind: component
 name: "T0 commit"
 tags: [tier]
 lane: Commit
-description: "prek pre-commit hooks on the changed files (.pre-commit-config.yaml). Blocks the commit."
+description: "prek pre-commit hooks on the changed files (.pre-commit-config.yaml). Blocks the commit. Heavy Rust checks may run on an idle machine via hq repos-heavy."
