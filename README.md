@@ -16,6 +16,8 @@ It sends over SMTP. When the primary provider fails, it stops trying it for a wh
 security mail through a second one. On a staging server it delivers to an allowlist only. Queueing and retries are not
 included: they belong to the application's outbox.
 
+Why this library exists and what else to use: [WHY.md](WHY.md).
+
 ## In plain words
 
 It is the part of an application that posts its letters, such as "here is your sign-in link".
