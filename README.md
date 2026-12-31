@@ -81,8 +81,9 @@ mail.send(&message).await?;
 
 Breaker (`BreakerPolicy::RECOMMENDED`): a refused credential or blocked sending domain opens it for 30 min; 3 transient
 failures in a row within 5 min open it for 10 min, then one probe; `Retry-After` is honoured; a quota count at 95 %
-(`report_quota`) holds the primary; a recipient refusal never opens it. A delivery-lag signal (`DeliveryLag`) is off
-until delivery events are fed to `report_delivered`.
+(`report_quota`) holds the primary; a recipient refusal never opens it. A delivery-lag signal (`DeliveryLag`) is off in
+`BreakerPolicy::RECOMMENDED`; set `delivery_lag: Some(DeliveryLag::RECOMMENDED)` and feed delivery events to
+`report_delivered` to enable it.
 
 Limits: breaker state and the used share live in memory, per process (`seed_fallback_used` restores the count); a timeout
 can hide a mail the primary took, so failing over may deliver twice under one `Message-ID`; SMTP does not say which
