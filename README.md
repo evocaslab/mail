@@ -18,7 +18,7 @@ A git dependency pinned to a tag, never a branch (`Cargo.lock` records the commi
 
 ```toml
 [dependencies]
-mail = { package = "evocaslab-mail", git = "https://github.com/evocaslab/mail", tag = "v0.1.1", features = ["smtp"] }
+mail = { package = "evocaslab-mail", git = "https://github.com/evocaslab/mail", tag = "v0.1.2", features = ["smtp"] }
 ```
 
 | Feature | Adds |

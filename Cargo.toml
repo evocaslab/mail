@@ -1,6 +1,6 @@
 [package]
 name = "evocaslab-mail"
-version = "0.1.1"
+version = "0.1.2"
 edition = "2024"
 # MSRV: raising it is a breaking change for consumers, note it in CHANGELOG.md.
 rust-version = "1.99.1"
@@ -42,6 +42,9 @@ tracing = "0.1.44"
 
 [dev-dependencies]
 proptest = "1.12.0"
+# A certificate authority and a server certificate made in the test, and the TLS server that shows them.
+rcgen = { version = "0.14", default-features = false, features = ["crypto", "pem", "ring"] }
+tokio-rustls = { version = "0.26", default-features = false, features = ["ring", "tls12"] }
 tokio = { version = "1.54.1", default-features = false, features = ["io-util", "macros", "net", "rt", "sync", "test-util", "time"] }
 tracing-subscriber = { version = "0.3.23", default-features = false, features = ["fmt", "std"] }
 

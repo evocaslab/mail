@@ -6,7 +6,7 @@
 //! [`TransportError::Rejected`]; a blocked sending domain is reported with
 //! [`crate::Failover::report_outage`].
 
-use std::{error::Error as _, time::Duration};
+use std::{error::Error as _, net::IpAddr, time::Duration};
 
 use async_trait::async_trait;
 use lettre::{
@@ -26,7 +26,7 @@ use crate::{
     transport::{Accepted, MailTransport, Outage, TransportError},
 };
 
-/// The longest one send may take, connection included.
+/// The longest one send or one [`SmtpTransport::check`] may take, connection included.
 pub const SEND_TIMEOUT: Duration = Duration::from_secs(20);
 
 /// How the connection is protected.
@@ -122,6 +122,57 @@ impl SmtpTransport {
     /// # Ok::<(), Box<dyn std::error::Error>>(())
     /// ```
     pub fn new(name: impl Into<String>, config: SmtpConfig) -> Result<Self, SmtpConfigError> {
+        let server = config.host.clone();
+        Self::build(name.into(), config, server)
+    }
+
+    /// [`Self::new`], connecting to `address` instead of looking `config.host` up: for an
+    /// application that resolves the name itself and checks the answer before anything is sent to
+    /// it. The certificate is still checked for `config.host`.
+    ///
+    /// # Errors
+    ///
+    /// As [`Self::new`]; plaintext also needs a loopback `address`.
+    pub fn connect_to(
+        name: impl Into<String>,
+        config: SmtpConfig,
+        address: IpAddr,
+    ) -> Result<Self, SmtpConfigError> {
+        if config.security == SmtpSecurity::Plaintext && !address.is_loopback() {
+            return Err(SmtpConfigError::PlaintextRemote);
+        }
+        Self::build(name.into(), config, address.to_string())
+    }
+
+    /// Connects, protects the connection and logs in as a send does, then asks for nothing more:
+    /// no mail leaves. Without [`SmtpConfig::credentials`] it checks the connection only.
+    ///
+    /// A connection kept from an earlier call is used again, and was logged in when it was made:
+    /// call this on a new transport to check a password.
+    ///
+    /// # Errors
+    ///
+    /// The [`TransportError`] a send would give: [`Outage::Auth`] for a refused login.
+    ///
+    /// # Examples
+    ///
+    /// ```no_run
+    /// # async fn check(config: mail::SmtpConfig) -> Result<(), Box<dyn std::error::Error>> {
+    /// mail::SmtpTransport::new("primary", config)?.check().await?;
+    /// # Ok(())
+    /// # }
+    /// ```
+    pub async fn check(&self) -> Result<(), TransportError> {
+        match tokio::time::timeout(SEND_TIMEOUT, self.client.test_connection()).await {
+            Ok(Ok(true)) => Ok(()),
+            Ok(Ok(false)) => Err(TransportError::transient("the server did not answer")),
+            Ok(Err(error)) => Err(convert(&error)),
+            Err(_) => Err(TransportError::transient("check timed out")),
+        }
+    }
+
+    /// `server` is what is connected to; `config.host` is what its certificate is checked for.
+    fn build(name: String, config: SmtpConfig, server: String) -> Result<Self, SmtpConfigError> {
         let mailbox = |text: &str| {
             text.parse::<Mailbox>()
                 .map_err(|_| SmtpConfigError::Address)
@@ -148,7 +199,7 @@ impl SmtpTransport {
                 Tls::Required(parameters)
             }
         };
-        let mut builder = AsyncSmtpTransport::<Tokio1Executor>::builder_dangerous(config.host)
+        let mut builder = AsyncSmtpTransport::<Tokio1Executor>::builder_dangerous(server)
             .port(config.port)
             .tls(tls)
             .timeout(Some(SEND_TIMEOUT));
@@ -159,7 +210,7 @@ impl SmtpTransport {
             ));
         }
         Ok(Self {
-            name: name.into(),
+            name,
             from,
             reply_to,
             client: builder.build(),
