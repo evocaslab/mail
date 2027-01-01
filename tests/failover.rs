@@ -101,6 +101,38 @@ async fn other_classes_are_held_while_the_breaker_is_open() {
 }
 
 #[tokio::test]
+async fn other_classes_do_not_fail_over_when_the_primary_fails() {
+    for class in [Class::Transactional, Class::Notification] {
+        let (failover, primary, fallback, _) = harness();
+        primary.push(Err(auth_failure()));
+        assert_eq!(failover.send(&message(class)).await, Err(auth_failure()));
+        assert_eq!(primary.calls().len(), 1);
+        assert_eq!(fallback.calls().len(), 0);
+    }
+}
+
+#[tokio::test]
+async fn a_failed_probe_holds_for_the_longer_of_retry_after_and_the_open_time() {
+    for (asked, held) in [(20, 20), (2, 10)] {
+        let (failover, primary, _, clock) = harness();
+        failover.report_outage(Outage::Down);
+        clock.advance(minutes(10));
+        primary.push(Err(TransportError::retry_after(
+            minutes(asked),
+            "429 slow down",
+        )));
+        assert_eq!(provider(&failover).await, "fallback");
+        assert_eq!(
+            failover.send(&message(Class::Transactional)).await,
+            Err(TransportError::Refused(Refusal::PrimaryDown {
+                retry_after: minutes(held)
+            }))
+        );
+        assert_eq!(primary.calls().len(), 1);
+    }
+}
+
+#[tokio::test]
 async fn one_535_opens_the_breaker_for_30_minutes() {
     let (failover, primary, _, clock) = harness();
     primary.push(Err(auth_failure()));
