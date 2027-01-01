@@ -33,6 +33,15 @@ async fn server(
     auth_reply: &'static str,
     rcpt_reply: &'static str,
 ) -> (u16, tokio::sync::mpsc::Receiver<String>) {
+    server_offering("250-test\r\n250 AUTH PLAIN LOGIN", auth_reply, rcpt_reply).await
+}
+
+/// [`server`] with its own answer to `EHLO`.
+async fn server_offering(
+    ehlo_reply: &'static str,
+    auth_reply: &'static str,
+    rcpt_reply: &'static str,
+) -> (u16, tokio::sync::mpsc::Receiver<String>) {
     let listener = TcpListener::bind("127.0.0.1:0").await.expect("bind");
     let port = listener.local_addr().expect("address").port();
     let (seen, receiver) = tokio::sync::mpsc::channel(1);
@@ -54,7 +63,7 @@ async fn server(
                 continue;
             }
             let reply = match line.split_whitespace().next().unwrap_or_default() {
-                "EHLO" => "250-test\r\n250 AUTH PLAIN LOGIN",
+                "EHLO" => ehlo_reply,
                 "AUTH" => auth_reply,
                 "RCPT" => rcpt_reply,
                 "DATA" => {
@@ -123,6 +132,58 @@ async fn a_refused_login_is_an_outage() {
         ),
         "{error:?}"
     );
+}
+
+#[tokio::test]
+async fn a_server_offering_no_login_mechanism_is_an_outage() {
+    let (port, _seen) = server_offering("250-test\r\n250 8BITMIME", "235 ok", "250 ok").await;
+    let mut settings = config(port);
+    settings.credentials = Some(SmtpCredentials {
+        username: "app".to_owned(),
+        password: Sensitive::new("secret".to_owned()),
+    });
+    let transport = SmtpTransport::new("sink", settings).expect("config");
+    let error = transport
+        .send(&message(Class::Security))
+        .await
+        .expect_err("refused");
+    assert!(
+        matches!(
+            error,
+            TransportError::Unavailable {
+                cause: Outage::Auth,
+                ..
+            }
+        ),
+        "{error:?}"
+    );
+}
+
+// On a runtime: a transport built by mistake must fail the assertion, not abort on drop.
+#[tokio::test]
+async fn an_extra_root_that_is_not_pem_is_refused() {
+    let mut settings = config(465);
+    settings.host = "smtp.example.org".to_owned();
+    settings.security = SmtpSecurity::ImplicitTls;
+    settings.extra_root_pem = Some(b"not a certificate".to_vec());
+    assert_eq!(
+        SmtpTransport::new("sink", settings).map(drop),
+        Err(SmtpConfigError::Tls)
+    );
+}
+
+#[tokio::test]
+async fn an_unparseable_from_or_reply_to_is_refused() {
+    let mut from = config(25);
+    from.from = "not an address".to_owned();
+    let mut reply_to = config(25);
+    reply_to.reply_to = Some("not an address".to_owned());
+    for settings in [from, reply_to] {
+        assert_eq!(
+            SmtpTransport::new("sink", settings).map(drop),
+            Err(SmtpConfigError::Address)
+        );
+    }
 }
 
 #[tokio::test]
