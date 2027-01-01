@@ -6,10 +6,16 @@ within a week, and a closed issue is not a verdict on you. Forks are welcome.
 ## Set up and check
 
 ```bash
-just q-check   # fmt, clippy, docs, tests, features, cargo-deny, needs, workflows, licences
+just q-check               # the gate: fmt, clippy, docs, tests, features, cargo-deny, needs, workflows, licences
+just q-secrets             # gitleaks over the whole history
+just q-ommascan            # security scan (ommascan public profile)
+just release 0.2.0         # on a clean main: the gate, then tag v0.2.0 (add `push` to push it)
 ```
 
 CI runs the same `just q-check` on every pull request; the `gate` job must be green before a merge.
+
+The public API is the exported items, the cargo features and the config keys. `just q-semver` checks it against the last
+tag with `cargo-semver-checks`; `just release` runs it too. Tags are never moved or deleted.
 
 ## A change
 
