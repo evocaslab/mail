@@ -5,10 +5,10 @@ mod common;
 
 use std::time::Duration;
 
-use common::message;
+use common::{message, recipient};
 use mail::{
-    Class, MailTransport, Outage, SEND_TIMEOUT, Sensitive, SmtpConfig, SmtpConfigError,
-    SmtpCredentials, SmtpSecurity, SmtpTransport, TransportError,
+    Class, MailTransport, Message, MessageId, Outage, SEND_TIMEOUT, Sensitive, SmtpConfig,
+    SmtpConfigError, SmtpCredentials, SmtpSecurity, SmtpTransport, TransportError,
 };
 use tokio::{
     io::{AsyncBufReadExt, AsyncWriteExt, BufReader},
@@ -205,6 +205,55 @@ async fn an_unknown_recipient_is_a_permanent_refusal() {
         "{error:?}"
     );
     assert!(!error.to_string().contains("person@"), "{error}");
+}
+
+#[tokio::test]
+async fn a_closed_port_is_a_transient_failure() {
+    let listener = TcpListener::bind("127.0.0.1:0").await.expect("bind");
+    let port = listener.local_addr().expect("address").port();
+    drop(listener);
+    let transport = SmtpTransport::new("sink", config(port)).expect("config");
+    let error = transport
+        .send(&message(Class::Security))
+        .await
+        .expect_err("refused");
+    assert!(
+        matches!(
+            error,
+            TransportError::Transient {
+                retry_after: None,
+                ..
+            }
+        ),
+        "{error:?}"
+    );
+}
+
+#[tokio::test]
+async fn an_address_lettre_rejects_is_a_permanent_refusal() {
+    let transport = SmtpTransport::new("sink", config(25)).expect("config");
+    let mail = Message::new(
+        Class::Security,
+        recipient("person@bad..mail.test"),
+        "Subject",
+        "Body",
+        MessageId::new("<1@app.test>").expect("valid test id"),
+    )
+    .expect("valid test message");
+    let error = transport.send(&mail).await.expect_err("rejected");
+    assert!(
+        matches!(
+            error,
+            TransportError::Rejected {
+                permanent: true,
+                ..
+            }
+        ),
+        "{error:?}"
+    );
+    let text = error.to_string();
+    assert!(!text.contains("person@"), "{text}");
+    assert!(!text.contains("bad..mail.test"), "{text}");
 }
 
 #[tokio::test(start_paused = true)]
