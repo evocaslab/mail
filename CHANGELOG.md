@@ -6,6 +6,14 @@ Every major version carries a `Migration` line: what a consumer changes to upgra
 
 ## [Unreleased]
 
+## [0.1.2] (2027-01-01)
+
+### Added
+
+- `SmtpTransport::connect_to`: connect to an address the application chose, with the certificate still checked for the
+  host name. Plaintext then needs a loopback address too.
+- `SmtpTransport::check`: connect and log in without sending a mail.
+
 ## [0.1.1] (2026-12-29)
 
 ### Changed
@@ -22,5 +30,6 @@ Every major version carries a `Migration` line: what a consumer changes to upgra
 - `StagingTransport`, `MemoryTransport`, `ScriptedTransport`.
 - Feature `smtp`: `SmtpTransport` (lettre, rustls, 20 s timeout).
 
-[Unreleased]: https://github.com/evocaslab/mail/compare/v0.1.1...main
+[Unreleased]: https://github.com/evocaslab/mail/compare/v0.1.2...main
+[0.1.2]: https://github.com/evocaslab/mail/releases/tag/v0.1.2
 [0.1.1]: https://github.com/evocaslab/mail/releases/tag/v0.1.1

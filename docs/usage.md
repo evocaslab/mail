@@ -24,6 +24,7 @@ mail.send(&message).await?;
 | `Message` | class, recipient, subject, body and `Message-ID`; `Debug` shows no address, subject or body |
 | `MailTransport`, `TransportError` | the sender trait; `Transient`, `Unavailable`, `Rejected`, `Refused` |
 | `Failover` | breaker on the primary; only `Class::Security` uses the fallback, within the daily share |
+| `SmtpTransport` | submits over SMTP; `check` connects and logs in without sending; `connect_to` takes an address the application resolved, and still checks the certificate for the host name |
 | `StagingTransport` | delivers to an allowlist only, subject prefixed `[staging]` |
 | `MemoryTransport`, `ScriptedTransport` | tests; nothing leaves the process |
 | `log_attempt` | the one log line per attempt, through `tracing` |
