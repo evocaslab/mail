@@ -393,6 +393,53 @@ async fn an_outage_reported_during_a_probe_is_not_lost() {
 }
 
 #[tokio::test]
+async fn a_second_send_during_a_probe_is_held() {
+    let primary = Arc::new(GatedTransport::new(Ok(())));
+    let fallback = Arc::new(ScriptedTransport::new("fallback"));
+    let clock = Arc::new(ManualClock::new(
+        UNIX_EPOCH + Duration::from_secs(1_000_000),
+    ));
+    let policy = BreakerPolicy::RECOMMENDED;
+    let failover = Failover::new(primary.clone(), fallback, policy, 10);
+    let failover = failover.with_clock(clock.clone());
+    failover.report_outage(Outage::Down);
+    clock.advance(minutes(10));
+
+    let probe = message(Class::Security);
+    let others = async {
+        primary.started.notified().await;
+        assert_eq!(provider(&failover).await, "fallback");
+        assert_eq!(
+            failover.send(&message(Class::Transactional)).await,
+            Err(TransportError::Refused(Refusal::PrimaryDown {
+                retry_after: Duration::from_secs(20)
+            }))
+        );
+        assert_eq!(primary.calls(), 1);
+        primary.release.notify_one();
+    };
+    let (probe_result, ()) = tokio::join!(failover.send(&probe), others);
+    assert_eq!(probe_result.expect("accepted").provider, "primary");
+}
+
+#[tokio::test]
+async fn a_refusal_by_the_primary_neither_fails_over_nor_opens_the_breaker() {
+    let (failover, primary, fallback, _) = harness();
+    let refusal = TransportError::Refused(Refusal::NotAllowlisted);
+    for _ in 0..5 {
+        primary.push(Err(refusal.clone()));
+    }
+    for _ in 0..5 {
+        assert_eq!(
+            failover.send(&message(Class::Security)).await,
+            Err(refusal.clone())
+        );
+    }
+    assert_eq!(provider(&failover).await, "primary");
+    assert_eq!(fallback.calls().len(), 0);
+}
+
+#[tokio::test]
 async fn an_overflowing_retry_after_opens_the_breaker_without_panicking() {
     let (failover, primary, _, clock) = harness();
     primary.push(Err(TransportError::retry_after(
