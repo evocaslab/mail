@@ -19,5 +19,6 @@ parts:
     present: [CONTRIBUTING.md]
   agents:
     present: [AGENTS.md, skills/mail/SKILL.md]
-boundaries: # the optional dependencies stay behind their feature: the library compiles without any
+readme_shape: {max_lines: 100, strict: true}
+boundaries: #the optional dependencies stay behind their feature: the library compiles without any
   cmd: [cargo, check, --lib, --no-default-features, --locked]

@@ -10,6 +10,24 @@ hold the link that signs someone in.
 provider, which mail may use the second one, or what is safe to log. Those decisions are written here once, with tests,
 instead of again in every service.
 
+## In plain words
+
+It is the part of an application that posts its letters, such as "here is your sign-in link".
+
+It is like a front desk with two couriers. Letters normally go with the first one. When that courier stops answering,
+the desk stops calling for a while and hands the urgent letters to the second. Ordinary letters wait. In the training
+office, the desk posts only to the names on a short list.
+
+Worked example: the first provider answers "wrong password" to a sign-in mail. The library opens the breaker for
+30 minutes, sends that mail through the second provider under the same `Message-ID`, and holds a newsletter-like
+notification until the first provider is back.
+
+Where the analogy breaks:
+
+- The desk never learns that a letter arrived; it only knows a courier took it.
+- A courier that is merely slow may still deliver a letter that the second one also delivers.
+- The desk forgets its notes when the application restarts.
+
 ## When not to use it
 
 - You only need single-provider SMTP and MIME sending in Rust: use [lettre](https://github.com/lettre/lettre) directly.
