@@ -187,7 +187,10 @@ async fn after_the_open_time_one_probe_decides() {
     assert_eq!(primary.calls().len(), 4);
     clock.advance(minutes(1));
     assert_eq!(provider(&failover).await, "primary");
-    assert_eq!(provider(&failover).await, "primary");
+    // The breaker is closed, not still half open: one error neither trips it nor reaches the fallback.
+    primary.push(Err(timeout()));
+    let sent = failover.send(&message(Class::Security)).await;
+    assert_eq!(sent.map(drop), Err(timeout()));
 }
 
 #[tokio::test]
