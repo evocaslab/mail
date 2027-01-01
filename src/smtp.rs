@@ -310,5 +310,7 @@ mod tests {
     fn an_enhanced_status_is_not_confused_with_an_address() {
         assert_eq!(enhanced_status("5.1.1 unknown"), Some((5, 1, 1)));
         assert_eq!(enhanced_status("host 10.0.0.1 refused"), None);
+        // A first octet of 4 or 5 looks like a class; the fourth part rules it out.
+        assert_eq!(enhanced_status("host 5.7.8.1 refused"), None);
     }
 }

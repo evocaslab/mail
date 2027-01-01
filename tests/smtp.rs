@@ -95,7 +95,9 @@ async fn a_message_is_submitted_with_its_headers() {
     ] {
         assert!(data.contains(expected), "{expected} not in {data}");
     }
-    assert!(data.find("text/plain") < data.find("text/html"), "{data}");
+    // `None < Some(_)`, so a missing plain part must be ruled out before the order is compared.
+    let parts = data.find("text/plain").zip(data.find("text/html"));
+    assert!(parts.is_some_and(|(plain, html)| plain < html), "{data}");
 }
 
 #[tokio::test]
@@ -163,7 +165,12 @@ async fn a_silent_server_times_out_after_20_seconds() {
         matches!(error, TransportError::Transient { .. }),
         "{error:?}"
     );
-    assert!(started.elapsed() <= SEND_TIMEOUT + Duration::from_secs(1));
+    assert_eq!(SEND_TIMEOUT, Duration::from_secs(20));
+    let waited = started.elapsed();
+    assert!(
+        (SEND_TIMEOUT..=SEND_TIMEOUT + Duration::from_secs(1)).contains(&waited),
+        "{waited:?}"
+    );
     held.abort();
 }
 
